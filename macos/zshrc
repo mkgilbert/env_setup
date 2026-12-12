@@ -3,5 +3,9 @@
 # solarized colors for ls
 export LSCOLORS=exfxfeaeBxxehehbadacea
 
+# Homebrew CA bundle; only set on macOS, where that path exists. A bad
+# NODE_EXTRA_CA_CERTS path makes node fail at startup.
+export NODE_EXTRA_CA_CERTS="/opt/homebrew/etc/ca-certificates/cert.pem"
+
 alias ls="ls -G"
 alias ll="ls -haltG"

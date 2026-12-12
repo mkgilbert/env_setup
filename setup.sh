@@ -34,7 +34,7 @@ fi
 
 # Linux distro id, used for distro-specific install steps below. Populated from
 # /etc/os-release; ID_LIKE is the fallback for derivatives that don't set ID
-# to something we recognize (e.g. some Debian derivatives).
+# to something we recognize (e.g. some Debian derivatives, CachyOS, EndeavourOS).
 distro_id=""
 distro_id_like=""
 if [ "$sys" = "linux" ] && [ -f /etc/os-release ]; then
@@ -42,6 +42,33 @@ if [ "$sys" = "linux" ] && [ -f /etc/os-release ]; then
 	distro_id="${ID:-}"
 	distro_id_like="${ID_LIKE:-}"
 fi
+
+# Arch-family detection (Arch, CachyOS, EndeavourOS, Manjaro, ...). ID_LIKE can
+# list several parents, so match it as a whitespace-delimited word.
+is_arch=false
+if [ "$sys" = "linux" ]; then
+	case " ${distro_id} ${distro_id_like} " in
+		*" arch "*) is_arch=true ;;
+	esac
+fi
+
+# Package helpers: pacman for official repos, paru/yay for the AUR.
+arch_pacman() {
+	sudo pacman -S --needed --noconfirm "$@"
+}
+
+aur_helper=""
+if [ "$is_arch" = true ]; then
+	if command -v paru >/dev/null 2>&1; then
+		aur_helper="paru"
+	elif command -v yay >/dev/null 2>&1; then
+		aur_helper="yay"
+	fi
+fi
+
+arch_aur() {
+	"$aur_helper" -S --needed --noconfirm "$@"
+}
 
 if [ -e $HOME/.bash_profile ] && ! grep -qF 'esac # env_setup: source .bashrc for interactive shells' $HOME/.bash_profile; then
 	echo 'case $- in *i*) . ~/.bashrc;; esac # env_setup: source .bashrc for interactive shells' >> $HOME/.bash_profile
@@ -53,26 +80,84 @@ if [ ! -d ~/.vim/bundle/Vundle.vim ]; then
 fi
 
 echo "Checking for zsh"
-if [ $(which zsh) ]; then
-	if [ -d ~/.oh-my-zsh ]; then
-		echo "oh-my-zsh is already installed. Skipping"
+if command -v zsh >/dev/null 2>&1; then
+	case "$SHELL" in
+		*/zsh)
+			if [ -d ~/.oh-my-zsh ]; then
+				echo "oh-my-zsh is already installed. Skipping"
+			else
+				echo "Found zsh. Installing oh-my-zsh"
+				sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+				curl -fsSL https://raw.githubusercontent.com/mkgilbert/ohmyzsh/master/themes/mkgilbert.zsh-theme > ~/.oh-my-zsh/themes/mkgilbert.zsh-theme
+				mkdir -p ~/.oh-my-zsh/custom/plugins
+				git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+			fi
+			;;
+		*)
+			echo "zsh is installed but \$SHELL is '${SHELL:-unknown}', not zsh. Skipping oh-my-zsh setup."
+			;;
+	esac
+fi
+
+echo "Checking for tmux"
+if ! command -v tmux >/dev/null 2>&1 && [ "$is_arch" = true ]; then
+	echo "Installing tmux via pacman"
+	arch_pacman tmux
+fi
+tmux="tmux.conf"
+if command -v tmux >/dev/null 2>&1; then
+	tmux_version=$(tmux -V | cut -c 6-)
+	if [ "$(printf '%s\n' "$tmux_version" "2.1" | sort -V | head -n 1)" != "2.1" ]; then
+		echo "Using old version of tmux ($tmux_version)"
+		tmux="tmux.conf.old"
 	else
-		echo "Found zsh. Installing oh-my-zsh"
-		sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
-        curl -fsSL https://raw.githubusercontent.com/mkgilbert/ohmyzsh/master/themes/mkgilbert.zsh-theme > ~/.oh-my-zsh/themes/mkgilbert.zsh-theme
-		mkdir ~/.oh-my-zsh/custom/plugins
-		git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+		echo "Using newer tmux version ($tmux_version)"
+	fi
+else
+	echo "tmux not found. Symlinking tmux.conf (newer syntax) anyway; install tmux to use it."
+	echo "  https://github.com/tmux/tmux/wiki/Installing"
+fi
+
+echo "Checking for fish"
+if ! command -v fish >/dev/null 2>&1; then
+	if [[ "$sys" =~ "macos" ]] && command -v brew >/dev/null 2>&1; then
+		echo "Installing fish via Homebrew"
+		brew install fish
+	elif [ "$is_arch" = true ]; then
+		echo "Installing fish via pacman"
+		arch_pacman fish
+	elif [[ "$distro_id" =~ ^(ubuntu|debian)$ ]]; then
+		echo "Installing fish via apt"
+		sudo apt install -y fish
+	else
+		echo "fish not found. Install it manually: https://fishshell.com/"
 	fi
 fi
 
-echo "Determining version of tmux"
-tmux_version=$(tmux -V | cut -c 6-)
-if [ "$(printf '%s\n' "$tmux_version" "2.1" | sort -V | head -n 1)" != "2.1" ]; then
-	echo "Using old version of tmux ($tmux_version)"
-	tmux="tmux.conf.old"
+echo "Checking for starship"
+if command -v starship >/dev/null 2>&1; then
+	echo "starship already installed. Skipping."
+elif [[ "$sys" =~ "macos" ]] && command -v brew >/dev/null 2>&1; then
+	echo "Installing starship via Homebrew"
+	brew install starship
+elif [ "$is_arch" = true ]; then
+	echo "Installing starship via pacman"
+	arch_pacman starship
 else
-	echo "Using newer tmux version ($tmux_version)"
-	tmux="tmux.conf"
+	echo "starship not found. Install it manually: https://starship.rs/#installation"
+fi
+
+echo "Checking for pyenv"
+if command -v pyenv >/dev/null 2>&1; then
+	echo "pyenv already installed. Skipping."
+elif [[ "$sys" =~ "macos" ]] && command -v brew >/dev/null 2>&1; then
+	echo "Installing pyenv via Homebrew"
+	brew install pyenv
+elif [ "$is_arch" = true ]; then
+	echo "Installing pyenv via pacman"
+	arch_pacman pyenv
+else
+	echo "pyenv not found. Install it manually: https://github.com/pyenv/pyenv#installation"
 fi
 
 echo "Symlinking dotfiles"
@@ -93,6 +178,19 @@ for f in tmux.conf bashrc vimrc zshrc gitignore; do
 	fi
 done
 
+echo "Symlinking fish config"
+mkdir -p "$HOME/.config/fish"
+dest="$HOME/.config/fish/config.fish"
+if [ -L "${dest}" ]; then
+	echo "Found existing symlinked config.fish. Skipping"
+elif [ -f "${dest}" ]; then
+	echo "Moving to ${dest}.original"
+	mv "${dest}" "${dest}.original"
+	ln -s "$(pwd)/fish/config.fish" "${dest}"
+else
+	ln -s "$(pwd)/fish/config.fish" "${dest}"
+fi
+
 if [[ "$sys" =~ "macos" ]]; then
     echo "Symlinking hammerspoon config"
     for f in $(ls $(pwd)/macos/hammerspoon/); do
@@ -109,71 +207,23 @@ if [[ "$sys" =~ "macos" ]]; then
     done
 fi
 
-echo "Checking for herdr"
-if command -v herdr >/dev/null 2>&1; then
-	echo "herdr already installed: $(herdr --version 2>/dev/null || echo present). Skipping."
+echo "Checking for Herdr app"
+if command -v herdr-app >/dev/null 2>&1 || [ -d "$HOME/Applications/Herdr.app" ]; then
+	echo "Herdr app already installed. Skipping."
 elif [[ "$sys" =~ "macos" ]]; then
-	if command -v brew >/dev/null 2>&1; then
-		echo "Installing herdr via Homebrew"
-		brew install herdr
-		# launchd agents don't inherit Homebrew's PATH by default, so herdr's background
-		# service can't find node/python/etc. when running plugins that shell out to them
-		# (ENOENT). Generate the service plist, stop it, patch in a full PATH, then restart.
-		echo "Fixing herdr's Homebrew background service PATH"
-		brew services start herdr
-		sleep 1
-		brew services stop herdr
-		herdr_plist="$HOME/Library/LaunchAgents/sh.brew.herdr.plist"
-		if [ -f "$herdr_plist" ] && ! /usr/libexec/PlistBuddy -c "Print :EnvironmentVariables:PATH" "$herdr_plist" &>/dev/null; then
-			/usr/libexec/PlistBuddy -c "Add :EnvironmentVariables dict" "$herdr_plist"
-			/usr/libexec/PlistBuddy -c "Add :EnvironmentVariables:PATH string /opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$herdr_plist"
-		fi
-		brew services start herdr
+	echo "Installing Herdr app via the official installer"
+	curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+elif [ "$is_arch" = true ]; then
+	if [ -n "$aur_helper" ]; then
+		echo "Installing Herdr app + herdr-core from the AUR"
+		arch_aur herdr-app-bin herdr-core-bin
 	else
-		echo "Homebrew not found. Install it, or install herdr manually: https://herdr.dev"
+		echo "No AUR helper (paru/yay) found. Install the Herdr app manually:"
+		echo "  https://herdr.dev/download/"
 	fi
 else
-	echo "Automatic herdr install is only wired up for macOS. Install it manually: https://herdr.dev"
-fi
-
-echo "Symlinking herdr config"
-mkdir -p "$HOME/.config/herdr"
-dest="$HOME/.config/herdr/config.toml"
-if [ -L "${dest}" ]; then
-	echo "Found existing symlinked config.toml. Skipping"
-elif [ -f "${dest}" ]; then
-	echo "Moving to ${dest}.original"
-	mv "${dest}" "${dest}.original"
-	ln -s "$(pwd)/config/herdr/config.toml" "${dest}"
-else
-	ln -s "$(pwd)/config/herdr/config.toml" "${dest}"
-fi
-
-echo "Symlinking herdr-plus plugin config"
-mkdir -p "$HOME/.config/herdr/plugins/config"
-dest="$HOME/.config/herdr/plugins/config/cloudmanic.herdr-plus"
-if [ -L "${dest}" ]; then
-	echo "Found existing symlinked cloudmanic.herdr-plus config. Skipping"
-elif [ -e "${dest}" ]; then
-	echo "Moving to ${dest}.original"
-	mv "${dest}" "${dest}.original"
-	ln -s "$(pwd)/config/herdr/plugins/cloudmanic.herdr-plus" "${dest}"
-else
-	ln -s "$(pwd)/config/herdr/plugins/cloudmanic.herdr-plus" "${dest}"
-fi
-
-echo "Checking for herdr plugins"
-if command -v herdr >/dev/null 2>&1; then
-	for plugin in cloudmanic/herdr-plus qu8n/herdr-automatic-rename hhdebb/herdr-radar persiyanov/herdr-reviewr; do
-		if herdr plugin list 2>/dev/null | grep -q "github:${plugin}@"; then
-			echo "herdr plugin ${plugin} already installed. Skipping"
-		else
-			echo "Installing herdr plugin ${plugin}"
-			herdr plugin install "${plugin}"
-		fi
-	done
-else
-	echo "herdr not installed. Skipping plugin install."
+	echo "Automatic Herdr app install is only wired up for macOS and Arch-family distros."
+	echo "Install it manually: https://herdr.dev/download/"
 fi
 
 if [ "$(git config --global core.excludesfile 2>/dev/null)" = "$HOME/.gitignore" ]; then
@@ -184,9 +234,19 @@ else
 fi
 
 echo "Checking that Vim is version > 7.4"
-vim_version=$(vi --version|head -n 1 |awk '{print $5}')
-if [ "$(printf '%s\n' "$vim_version" "7.4" | sort -V | head -n 1)" = "$vim_version" ] && [ "$vim_version" != "7.4" ]; then
-    echo "Error: Vim needs to be version 7.4 or greater. It is currently $vim_version" && exit 1
+vim_bin=$(command -v vim || command -v vi)
+if [ -z "$vim_bin" ] && [ "$is_arch" = true ]; then
+	echo "Vim not found. Installing vim via pacman"
+	arch_pacman vim
+	vim_bin=$(command -v vim || command -v vi)
+fi
+if [ -n "$vim_bin" ]; then
+	vim_version=$("$vim_bin" --version | head -n 1 | awk '{print $5}')
+	if [ "$(printf '%s\n' "$vim_version" "7.4" | sort -V | head -n 1)" = "$vim_version" ] && [ "$vim_version" != "7.4" ]; then
+		echo "Error: Vim needs to be version 7.4 or greater. It is currently $vim_version" && exit 1
+	fi
+else
+	echo "Vim not found. Skipping the version check; install vim to use the vimrc."
 fi
 
 echo "Checking for Eternal Terminal (et)"
@@ -199,27 +259,37 @@ elif [[ "$sys" =~ "macos" ]]; then
 		echo "Homebrew not found. Install it, or install et manually: https://github.com/MisterTea/EternalTerminal#installing"
 	fi
 elif [[ "$sys" =~ "linux" ]]; then
-	case "$distro_id" in
-		ubuntu)
-			echo "Detected Ubuntu. Installing et via PPA"
-			sudo apt install -y software-properties-common
-			sudo add-apt-repository -y ppa:jgmath2000/et
-			sudo apt update && sudo apt install -y et
-			;;
-		debian)
-			echo "Detected Debian. Installing et via debian-et repo"
-			sudo mkdir -p /etc/apt/keyrings
-			echo "deb [signed-by=/etc/apt/keyrings/et.gpg] https://mistertea.github.io/debian-et/debian-source/ ${VERSION_CODENAME} main" | sudo tee -a /etc/apt/sources.list.d/et.list
-			curl -sSL https://github.com/MisterTea/debian-et/raw/master/et.gpg | sudo tee /etc/apt/keyrings/et.gpg >/dev/null
-			sudo apt update
-			sudo apt install -y et
-			;;
-		*)
-			echo "Unrecognized Linux distro ('${distro_id:-unknown}', like '${distro_id_like:-unknown}')."
-			echo "Please install Eternal Terminal manually using the instructions at:"
-			echo "https://github.com/MisterTea/EternalTerminal#installing"
-			;;
-	esac
+	if [ "$is_arch" = true ]; then
+		if [ -n "$aur_helper" ]; then
+			echo "Detected Arch-family distro. Installing et client via AUR"
+			arch_aur eternalterminal-client
+		else
+			echo "No AUR helper (paru/yay) found, so et can't be installed automatically."
+			echo "Install it manually: https://github.com/MisterTea/EternalTerminal#installing"
+		fi
+	else
+		case "$distro_id" in
+			ubuntu)
+				echo "Detected Ubuntu. Installing et via PPA"
+				sudo apt install -y software-properties-common
+				sudo add-apt-repository -y ppa:jgmath2000/et
+				sudo apt update && sudo apt install -y et
+				;;
+			debian)
+				echo "Detected Debian. Installing et via debian-et repo"
+				sudo mkdir -p /etc/apt/keyrings
+				echo "deb [signed-by=/etc/apt/keyrings/et.gpg] https://mistertea.github.io/debian-et/debian-source/ ${VERSION_CODENAME} main" | sudo tee -a /etc/apt/sources.list.d/et.list
+				curl -sSL https://github.com/MisterTea/debian-et/raw/master/et.gpg | sudo tee /etc/apt/keyrings/et.gpg >/dev/null
+				sudo apt update
+				sudo apt install -y et
+				;;
+			*)
+				echo "Unrecognized Linux distro ('${distro_id:-unknown}', like '${distro_id_like:-unknown}')."
+				echo "Please install Eternal Terminal manually using the instructions at:"
+				echo "https://github.com/MisterTea/EternalTerminal#installing"
+				;;
+		esac
+	fi
 fi
 
 echo "Checking for Rust"
@@ -241,6 +311,9 @@ if command -v cargo >/dev/null 2>&1; then
 	echo "Checking for cargo-binstall"
 	if command -v cargo-binstall >/dev/null 2>&1; then
 		echo "cargo-binstall already installed. Skipping"
+	elif [ "$is_arch" = true ]; then
+		echo "Installing cargo-binstall via pacman"
+		arch_pacman cargo-binstall
 	else
 		echo "Installing cargo-binstall"
 		cargo install cargo-binstall
@@ -249,6 +322,9 @@ if command -v cargo >/dev/null 2>&1; then
 	echo "Checking for fd-find"
 	if command -v fd >/dev/null 2>&1; then
 		echo "fd-find already installed. Skipping"
+	elif [ "$is_arch" = true ]; then
+		echo "Installing fd via pacman"
+		arch_pacman fd
 	else
 		echo "Installing fd-find via cargo-binstall"
 		cargo binstall --disable-telemetry --no-confirm fd-find
@@ -257,6 +333,9 @@ if command -v cargo >/dev/null 2>&1; then
 	echo "Checking for ripgrep"
 	if command -v rg >/dev/null 2>&1; then
 		echo "ripgrep already installed. Skipping"
+	elif [ "$is_arch" = true ]; then
+		echo "Installing ripgrep via pacman"
+		arch_pacman ripgrep
 	else
 		echo "Installing ripgrep via cargo-binstall"
 		cargo binstall --disable-telemetry --no-confirm ripgrep
@@ -281,6 +360,9 @@ else
 		else
 			echo "Homebrew not found. Install it, or install Node.js >= ${gsd_required_node_major} manually: https://nodejs.org/"
 		fi
+	elif [ "$is_arch" = true ]; then
+		echo "Installing Node.js + npm via pacman"
+		arch_pacman nodejs npm
 	elif [[ "$sys" =~ "linux" ]]; then
 		case "$distro_id" in
 			ubuntu|debian)

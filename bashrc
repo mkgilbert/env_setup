@@ -42,10 +42,10 @@ export PROMPT_COMMAND="history -a; $PROMPT_COMMAND"
 
 export ANSIBLE_NOCOWS=1
 export SSH_AUTH_SOCK=~/.ssh/ssh_auth_sock
-export EDITOR=vi
+export EDITOR=vim
 
 # Rust
-. "$HOME/.cargo/env"
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # Custom Bashrc based on machine type
 # -------------------------------------
@@ -68,9 +68,3 @@ else
 fi
 # add the specific bashrc settings for the machine type
 source ${REPODIR}/${machine_type}/bashrc
-
-# switch to zsh if PIBS is being used to manage all user shells
-if [ "$SHELL" != "/usr/bin/zsh" ]; then
-    export SHELL="/usr/bin/zsh"
-    exec /usr/bin/zsh
-fi
