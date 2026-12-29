@@ -53,8 +53,23 @@ if [ "$sys" = "linux" ]; then
 fi
 
 # Package helpers: pacman for official repos, paru/yay for the AUR.
+# On Arch a 404 ("failed retrieving file") almost always means the local sync
+# databases are older than the mirrors: -S never refreshes them, so the
+# requested package versions are already gone. Stop with the fix instead of
+# skipping the step and still printing "Done!" at the end.
+arch_install_failed() {
+	local refresh_cmd=$1
+	shift
+	echo >&2
+	echo "error: failed to install: $*" >&2
+	echo "       If the error above is a 404 or 'failed retrieving file', the package" >&2
+	echo "       databases are stale. Refresh and upgrade, then re-run this script:" >&2
+	echo "         ${refresh_cmd}" >&2
+	exit 1
+}
+
 arch_pacman() {
-	sudo pacman -S --needed --noconfirm "$@"
+	sudo pacman -S --needed --noconfirm "$@" || arch_install_failed "sudo pacman -Syu" "$@"
 }
 
 aur_helper=""

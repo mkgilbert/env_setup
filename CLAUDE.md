@@ -15,6 +15,11 @@ treats anything whose `ID`/`ID_LIKE` contains `arch` (Arch, CachyOS, EndeavourOS
 Arch-family: official packages go through `pacman`, AUR-only packages through `paru`/`yay`.
 macOS uses Homebrew for the same tools.
 
+On Arch-family systems, `pacman` never refreshes the sync databases for a plain `-S`, so stale
+databases make every mirror return 404s for package versions that have already been superseded.
+`setup.sh` warns when the sync databases are over a week old, and `arch_pacman`/`arch_aur` stop the
+script with a `sudo pacman -Syu` hint instead of continuing and reporting success.
+
 1. Appends a `.bashrc` sourcing line to `~/.bash_profile` (only if that file already exists) and
    clones Vundle (`~/.vim/bundle/Vundle.vim`).
 2. If zsh exists **and `$SHELL` is zsh**, installs oh-my-zsh plus the `mkgilbert` theme and

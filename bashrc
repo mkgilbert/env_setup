@@ -68,3 +68,5 @@ else
 fi
 # add the specific bashrc settings for the machine type
 source ${REPODIR}/${machine_type}/bashrc
+
+. "$HOME/.local/bin/env"
