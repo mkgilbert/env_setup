@@ -268,6 +268,20 @@ if [[ "$sys" =~ "macos" ]]; then
     done
 fi
 
+if [ "$sys" = "linux" ] && [ "$env_profile" = "home" ]; then
+	echo "Checking for home desktop apps"
+	for app in ghostty obsidian spotify-launcher; do
+		if command -v "$app" >/dev/null 2>&1; then
+			echo "${app} already installed. Skipping."
+		elif [ "$is_arch" = true ]; then
+			echo "Installing ${app} via pacman"
+			arch_pacman "$app"
+		else
+			echo "${app} not found. Install it manually for your distro."
+		fi
+	done
+fi
+
 echo "Checking for Herdr app"
 if command -v herdr-app >/dev/null 2>&1 || [ -d "$HOME/Applications/Herdr.app" ]; then
 	echo "Herdr app already installed. Skipping."

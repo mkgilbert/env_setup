@@ -38,18 +38,20 @@ script with a `sudo pacman -Syu` hint instead of continuing and reporting succes
    `linux/opencode/cli.json` to `~/.config/opencode/` with the same skip/move behavior. Other OS
    or profile combinations leave opencode config alone.
 8. On macOS, also symlinks everything under `macos/hammerspoon/` to `~/.hammerspoon/`.
-9. Installs the **Herdr desktop app** if it isn't on `PATH` and `~/Applications/Herdr.app` is
-   absent: the official installer on macOS, `herdr-app-bin` + `herdr-core-bin` from the AUR on
-   Arch. Other distros get a manual-install hint. There is no repo-managed Herdr config anymore
-   (the TUI `config/herdr/` tree and its plugins were removed; see `AGENTS.md`).
-10. Sets `git config --global core.excludesfile` to the symlinked `~/.gitignore`.
-11. Checks Vim is >= 7.4 (tries `vim`, then `vi`; installs `vim` on Arch if neither exists).
-12. Installs Eternal Terminal (`et`) via the OS-appropriate package manager: PPA on Ubuntu,
+9. On Linux with the `home` profile, installs `ghostty`, `obsidian`, and `spotify-launcher` via
+   pacman on Arch-family systems; other distros get a manual-install hint.
+10. Installs the **Herdr desktop app** if it isn't on `PATH` and `~/Applications/Herdr.app` is
+    absent: the official installer on macOS, `herdr-app-bin` + `herdr-core-bin` from the AUR on
+    Arch. Other distros get a manual-install hint. There is no repo-managed Herdr config anymore
+    (the TUI `config/herdr/` tree and its plugins were removed; see `AGENTS.md`).
+11. Sets `git config --global core.excludesfile` to the symlinked `~/.gitignore`.
+12. Checks Vim is >= 7.4 (tries `vim`, then `vi`; installs `vim` on Arch if neither exists).
+13. Installs Eternal Terminal (`et`) via the OS-appropriate package manager: PPA on Ubuntu,
     debian-et repo on Debian, `eternalterminal-client` (client only) from the AUR on Arch.
-13. Installs Rust via `rustup` (skipped if `cargo` is already present), then `cargo-binstall`,
+14. Installs Rust via `rustup` (skipped if `cargo` is already present), then `cargo-binstall`,
     `fd-find`, and `ripgrep` (pacman on Arch when available, `cargo`/`cargo binstall` otherwise;
     each skipped if already installed).
-14. Installs Node.js >= 24 if not already present (NodeSource on Ubuntu/Debian, `nodejs`+`npm` via
+15. Installs Node.js >= 24 if not already present (NodeSource on Ubuntu/Debian, `nodejs`+`npm` via
     pacman on Arch, Homebrew on macOS), then installs the `claude` CLI and `@opengsd/gsd-core`
     (Claude Code's "Git. Ship. Done." skill/command set) globally. Skipped if `~/.claude/gsd-core`
     already exists.
