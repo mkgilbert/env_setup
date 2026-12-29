@@ -10,10 +10,11 @@ vim/tmux.
 
 ## Installation flow
 
-`setup.sh <macos|linux>` is the entry point. Linux distro detection reads `/etc/os-release` and
-treats anything whose `ID`/`ID_LIKE` contains `arch` (Arch, CachyOS, EndeavourOS, ...) as
-Arch-family: official packages go through `pacman`, AUR-only packages through `paru`/`yay`.
-macOS uses Homebrew for the same tools.
+`setup.sh [macos|linux] <home|work>` is the entry point. The `home`/`work` profile is required; the
+OS can be passed explicitly or auto-detected from `uname -s`. Linux distro detection reads
+`/etc/os-release` and treats anything whose `ID`/`ID_LIKE` contains `arch` (Arch, CachyOS,
+EndeavourOS, ...) as Arch-family: official packages go through `pacman`, AUR-only packages through
+`paru`/`yay`. macOS uses Homebrew for the same tools.
 
 On Arch-family systems, `pacman` never refreshes the sync databases for a plain `-S`, so stale
 databases make every mirror return 404s for package versions that have already been superseded.
@@ -33,19 +34,22 @@ script with a `sudo pacman -Syu` hint instead of continuing and reporting succes
    (skips a target that's already a symlink; moves an existing real file aside to `.original`
    first).
 6. Symlinks `fish/config.fish` to `~/.config/fish/config.fish` with the same skip/move behavior.
-7. On macOS, also symlinks everything under `macos/hammerspoon/` to `~/.hammerspoon/`.
-8. Installs the **Herdr desktop app** if it isn't on `PATH` and `~/Applications/Herdr.app` is
+7. On Linux with the `home` profile, symlinks `linux/opencode/opencode.jsonc` and
+   `linux/opencode/cli.json` to `~/.config/opencode/` with the same skip/move behavior. Other OS
+   or profile combinations leave opencode config alone.
+8. On macOS, also symlinks everything under `macos/hammerspoon/` to `~/.hammerspoon/`.
+9. Installs the **Herdr desktop app** if it isn't on `PATH` and `~/Applications/Herdr.app` is
    absent: the official installer on macOS, `herdr-app-bin` + `herdr-core-bin` from the AUR on
    Arch. Other distros get a manual-install hint. There is no repo-managed Herdr config anymore
    (the TUI `config/herdr/` tree and its plugins were removed; see `AGENTS.md`).
-9. Sets `git config --global core.excludesfile` to the symlinked `~/.gitignore`.
-10. Checks Vim is >= 7.4 (tries `vim`, then `vi`; installs `vim` on Arch if neither exists).
-11. Installs Eternal Terminal (`et`) via the OS-appropriate package manager: PPA on Ubuntu,
+10. Sets `git config --global core.excludesfile` to the symlinked `~/.gitignore`.
+11. Checks Vim is >= 7.4 (tries `vim`, then `vi`; installs `vim` on Arch if neither exists).
+12. Installs Eternal Terminal (`et`) via the OS-appropriate package manager: PPA on Ubuntu,
     debian-et repo on Debian, `eternalterminal-client` (client only) from the AUR on Arch.
-12. Installs Rust via `rustup` (skipped if `cargo` is already present), then `cargo-binstall`,
+13. Installs Rust via `rustup` (skipped if `cargo` is already present), then `cargo-binstall`,
     `fd-find`, and `ripgrep` (pacman on Arch when available, `cargo`/`cargo binstall` otherwise;
     each skipped if already installed).
-13. Installs Node.js >= 24 if not already present (NodeSource on Ubuntu/Debian, `nodejs`+`npm` via
+14. Installs Node.js >= 24 if not already present (NodeSource on Ubuntu/Debian, `nodejs`+`npm` via
     pacman on Arch, Homebrew on macOS), then installs the `claude` CLI and `@opengsd/gsd-core`
     (Claude Code's "Git. Ship. Done." skill/command set) globally. Skipped if `~/.claude/gsd-core`
     already exists.

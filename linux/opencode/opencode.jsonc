@@ -1,0 +1,79 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "mcp": {
+    "mempalace": {
+      "type": "local",
+      "command": ["/home/mkg/.local/bin/mempalace-mcp"],
+      "enabled": true
+    }
+  },
+  "providers": {
+    "llamacpp-local": {
+      "name": "llama.cpp (cachyos-x8664 :8080)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1"
+      },
+      "models": {
+        "qwen4-35b-a3b": {
+          "modelID": "qwen4-35b-a3b",
+          "name": "Qwen4 35B A3B (local)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 16384
+          }
+        }
+      }
+    },
+    "llamacpp": {
+      "name": "llama.cpp (Jetson :8080)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.0.41:8080/v1"
+      },
+      "models": {
+        "qwen4-35b-a3b": {
+          "modelID": "/home/mkg/models/qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "name": "Qwen4 35B-A3B (Jetson :8080)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        }
+      }
+    },
+    "llamacpp-quality": {
+      "name": "llama.cpp (Jetson :8081)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.0.41:8081/v1"
+      },
+      "models": {
+        "qwen3-4b": {
+          "modelID": "/home/mkg/models/qwen3-4b/Qwen3-4B-Q4_K_M.gguf",
+          "name": "Qwen3 4B (Jetson :8081, 64k)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}

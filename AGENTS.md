@@ -80,8 +80,10 @@ from `herdr-core-bin`, on macOS the app installer adds it to `~/.local/bin`.
 ## Adding a new dotfile
 
 Add it to the `for f in ...` loop in `setup.sh`; files are not auto-discovered. Nested configs
-(e.g. `macos/hammerspoon/`, `fish/config.fish`) need their own symlink block using the same
-skip-if-symlinked / move-existing-to-`.original` pattern.
+(e.g. `macos/hammerspoon/`, `fish/config.fish`, `linux/opencode/`) need their own symlink block
+using the same skip-if-symlinked / move-existing-to-`.original` pattern. OpenCode config lives in
+`linux/opencode/` and is only symlinked into `~/.config/opencode/` when `setup.sh` runs for
+`linux` with the `home` profile (`setup.sh [macos|linux] <home|work>`).
 
 ## Arch-family package installs
 

@@ -6,20 +6,42 @@ case "$(uname -s)" in
 	*)      detected_sys="" ;;
 esac
 
-if [ "$#" -gt 1 ]; then
-	echo "Usage: $0 [macos|linux]. Exiting"
+if [ "$#" -gt 2 ]; then
+	echo "Usage: $0 [macos|linux] <home|work>. Exiting"
 	exit 1
 fi
 
-if [ "$#" -eq 1 ]; then
-	sys=$1
-	case "$sys" in
-		macos|linux) ;;
+sys=""
+env_profile=""
+for arg in "$@"; do
+	case "$arg" in
+		macos|linux)
+			if [ -n "$sys" ]; then
+				echo "System type specified more than once. Exiting"
+				exit 1
+			fi
+			sys="$arg"
+			;;
+		home|work)
+			if [ -n "$env_profile" ]; then
+				echo "Home/work profile specified more than once. Exiting"
+				exit 1
+			fi
+			env_profile="$arg"
+			;;
 		*)
-			echo "Must specify either 'macos' or 'linux'"
+			echo "Usage: $0 [macos|linux] <home|work>. Exiting"
 			exit 1
 			;;
 	esac
+done
+
+if [ -z "$env_profile" ]; then
+	echo "Must specify either 'home' or 'work'. Usage: $0 [macos|linux] <home|work>. Exiting"
+	exit 1
+fi
+
+if [ -n "$sys" ]; then
 	if [ -n "$detected_sys" ] && [ "$sys" != "$detected_sys" ]; then
 		echo "Warning: you specified '${sys}' but this machine looks like '${detected_sys}' (uname -s: $(uname -s)). Continuing with '${sys}'."
 	fi
@@ -31,6 +53,7 @@ else
 	sys=$detected_sys
 	echo "Auto-detected system type: ${sys}"
 fi
+echo "Environment profile: ${env_profile}"
 
 # Linux distro id, used for distro-specific install steps below. Populated from
 # /etc/os-release; ID_LIKE is the fallback for derivatives that don't set ID
@@ -82,8 +105,14 @@ if [ "$is_arch" = true ]; then
 fi
 
 arch_aur() {
-	"$aur_helper" -S --needed --noconfirm "$@"
+	"$aur_helper" -S --needed --noconfirm "$@" || arch_install_failed "sudo pacman -Syu && ${aur_helper} -Syu" "$@"
 }
+
+# Warn early when the sync databases are clearly stale; otherwise the installs
+# below fail later with 404s from every mirror.
+if [ "$is_arch" = true ] && [ -n "$(find /var/lib/pacman/sync -maxdepth 1 -name '*.db' -mtime +7 -print -quit 2>/dev/null)" ]; then
+	echo "Warning: pacman sync databases are more than a week old. If package installs fail with 404s, run 'sudo pacman -Syu' first."
+fi
 
 if [ -e $HOME/.bash_profile ] && ! grep -qF 'esac # env_setup: source .bashrc for interactive shells' $HOME/.bash_profile; then
 	echo 'case $- in *i*) . ~/.bashrc;; esac # env_setup: source .bashrc for interactive shells' >> $HOME/.bash_profile
@@ -204,6 +233,23 @@ elif [ -f "${dest}" ]; then
 	ln -s "$(pwd)/fish/config.fish" "${dest}"
 else
 	ln -s "$(pwd)/fish/config.fish" "${dest}"
+fi
+
+if [ "$sys" = "linux" ] && [ "$env_profile" = "home" ]; then
+	echo "Symlinking opencode config"
+	mkdir -p "$HOME/.config/opencode"
+	for f in opencode.jsonc cli.json; do
+		dest="$HOME/.config/opencode/${f}"
+		if [ -L "${dest}" ]; then
+			echo "Found existing symlinked ${f}. Skipping"
+			continue
+		fi
+		if [ -f "${dest}" ]; then
+			echo "Moving to ${dest}.original"
+			mv "${dest}" "${dest}.original"
+		fi
+		ln -s "$(pwd)/linux/opencode/${f}" "${dest}"
+	done
 fi
 
 if [[ "$sys" =~ "macos" ]]; then
